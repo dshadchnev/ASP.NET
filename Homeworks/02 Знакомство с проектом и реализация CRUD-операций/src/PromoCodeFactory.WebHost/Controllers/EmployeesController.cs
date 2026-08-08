@@ -34,7 +34,12 @@ public class EmployeesController(
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     public async Task<ActionResult<EmployeeResponse>> GetById([FromRoute] Guid id, CancellationToken ct)
     {
-        throw new NotImplementedException();
+        var employee = await employeeRepository.GetById(id, ct);
+
+        if (employee == null)
+            return NotFound("сотрудник не найден");
+        else
+            return Ok(Mapper.ToEmployeeResponse(employee));
     }
 
     /// <summary>
@@ -45,7 +50,23 @@ public class EmployeesController(
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     public async Task<ActionResult<EmployeeResponse>> Create([FromBody] EmployeeCreateRequest request, CancellationToken ct)
     {
-        throw new NotImplementedException();
+        if (!ModelState.IsValid)
+            return BadRequest(ModelState);
+
+        var role = await roleRepository.GetById(request.RoleId, ct);
+        if (role == null)
+            return NotFound($"рольс id '{request.RoleId}' не найдена");
+
+        var newEmployee = Mapper.ToEmployee(request, role);
+
+        try
+        {
+            await employeeRepository.Add(newEmployee, ct);
+            return Ok(Mapper.ToEmployeeResponse(newEmployee);
+        } catch (Exception)
+        {
+            return BadRequest("не удалось создать пользователя");
+        }
     }
 
     /// <summary>
@@ -60,7 +81,30 @@ public class EmployeesController(
         [FromBody] EmployeeUpdateRequest request,
         CancellationToken ct)
     {
-        throw new NotImplementedException();
+        if (!ModelState.IsValid)
+            return BadRequest(ModelState);
+
+        var role = await roleRepository.GetById(request.RoleId, ct);
+        if (role == null)
+            return NotFound($"рольс id '{request.RoleId}' не найдена");
+
+        var employee = await employeeRepository.GetById(id, ct);
+        if (employee == null)
+            return NotFound($"сотрудникс id '{id}' не найден");
+
+        employee.FirstName = request.FirstName;
+        employee.LastName = request.LastName;
+        employee.Email = request.Email;
+        employee.Role = role;
+
+        try
+        {
+            await employeeRepository.Update(employee, ct);
+            return Ok();
+        } catch (EntityNotFoundException)
+        {
+            return NotFound($"Ошибка при удалении сотрудника с id '{id}'");
+        }
     }
 
     /// <summary>
@@ -73,6 +117,20 @@ public class EmployeesController(
         [FromRoute] Guid id,
         CancellationToken ct)
     {
-        throw new NotImplementedException();
+        var employee = await employeeRepository.GetById(id, ct);
+
+        if (employee == null)
+            return NotFound("сотрудник не найден");
+        else
+        {
+            try
+            {
+                await employeeRepository.Delete(id, ct);
+                return Ok();
+            } catch (EntityNotFoundException)
+            {
+                return NotFound($"Ошибка при удалении сотрудника с id '{id}'");
+            }
+        }
     }
 }
